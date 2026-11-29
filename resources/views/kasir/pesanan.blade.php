@@ -27,7 +27,7 @@
     </div>
 
     <!-- WRAPPER UNTUK AUTO-REFRESH AJAX -->
-    <div id="pos-board" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div id="pos-board" data-active-ids="{{ $pesananBaru->pluck('id')->merge($diproses->pluck('id'))->filter()->join(',') }}" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         
         <!-- ==========================================
              KOLOM 1: MENUNGGU VERIFIKASI 
@@ -72,23 +72,25 @@
                         </div>
 
                         <!-- MODAL POP-UP DETAIL PESANAN BARU -->
-                        <div id="modal-baru-{{ $order->id }}" onclick="closeModal('modal-baru-{{ $order->id }}')" class="hidden fixed inset-0 z-[50] bg-[#17191C]/60 backdrop-blur-sm flex items-center justify-center p-4">
-                            <div class="bg-white rounded-[1.5rem] w-full max-w-md overflow-hidden shadow-2xl relative" onclick="event.stopPropagation()">
-                                <div class="p-6">
-                                    <div class="flex justify-between items-start mb-4">
-                                        <div>
-                                            <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Order #{{ $order->id }}</p>
-                                            <h2 class="text-2xl font-bold text-[#182B87]">Meja {{ str_replace('Meja ', '', $order->table->nomor_meja ?? '-') }}</h2>
-                                            <p class="text-sm text-gray-600 mt-1">Pemesan: <span class="font-bold text-gray-900">{{ $order->nama_pemesan }}</span></p>
-                                        </div>
-                                        <button onclick="closeModal('modal-baru-{{ $order->id }}')" class="bg-gray-100 hover:bg-gray-200 text-gray-600 p-2 rounded-full transition-colors">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                                        </button>
+                        <div id="modal-baru-{{ $order->id }}" onclick="closeModal('modal-baru-{{ $order->id }}')" class="hidden fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+                            <div class="bg-white rounded-2xl w-full max-w-md my-auto shadow-2xl relative flex flex-col max-h-[90vh] overflow-hidden" onclick="event.stopPropagation()">
+                                <!-- Header Modal -->
+                                <div class="p-5 pb-3 border-b border-gray-100 flex justify-between items-start flex-shrink-0 bg-white">
+                                    <div>
+                                        <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Order #{{ $order->id }}</p>
+                                        <h2 class="text-2xl font-bold text-[#182B87]">Meja {{ str_replace('Meja ', '', $order->table->nomor_meja ?? '-') }}</h2>
+                                        <p class="text-sm text-gray-600 mt-1">Pemesan: <span class="font-bold text-gray-900">{{ $order->nama_pemesan }}</span></p>
                                     </div>
+                                    <button type="button" onclick="closeModal('modal-baru-{{ $order->id }}')" class="bg-gray-100 hover:bg-gray-200 text-gray-600 p-2 rounded-full transition-colors">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                    </button>
+                                </div>
 
-                                    <div class="bg-[#F0F1EA] p-4 rounded-xl mb-6">
+                                <!-- Body Modal (Scrollable jika menu banyak) -->
+                                <div class="p-5 overflow-y-auto flex-1 space-y-4">
+                                    <div class="bg-[#F0F1EA] p-4 rounded-xl">
                                         <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 border-b border-gray-200 pb-2">Rincian Menu</p>
-                                        <ul class="space-y-2 max-h-48 overflow-y-auto pr-2">
+                                        <ul class="space-y-2 pr-1">
                                             @foreach($order->orderDetails as $detail)
                                                 <li class="flex justify-between items-start text-sm">
                                                     <span class="font-medium text-gray-800"><span class="font-bold text-[#182B87] mr-1">{{ $detail->jumlah }}x</span> {{ $detail->menu->nama_menu ?? 'Menu' }}</span>
@@ -98,27 +100,28 @@
                                         </ul>
                                     </div>
 
-                                    <div class="flex justify-between items-center mb-6">
-                                        <span class="text-sm font-bold text-gray-500 uppercase">Total Tagihan</span>
-                                        <span class="text-xl font-bold text-[#182B87]">Rp{{ number_format($order->total_harga, 0, ',', '.') }}</span>
+                                    <div class="flex justify-between items-center bg-gray-50 p-3 rounded-xl border border-gray-200">
+                                        <span class="text-xs font-bold text-gray-500 uppercase">Total Tagihan</span>
+                                        <span class="text-lg font-bold text-[#182B87]">Rp{{ number_format($order->total_harga, 0, ',', '.') }}</span>
                                     </div>
+                                </div>
 
-                                    <!-- LOGIKA TOMBOL BERDASARKAN METODE BAYAR -->
+                                <!-- Footer Modal (Sticky di Bawah) -->
+                                <div class="p-5 pt-3 border-t border-gray-100 bg-gray-50/70 flex-shrink-0">
                                     @if(strtolower($order->payment) == 'tunai' || strtolower($order->payment) == 'cash')
-                                        <button type="button" onclick="closeModal('modal-baru-{{ $order->id }}'); openScannerModal();" class="w-full bg-[#182B87] hover:bg-blue-900 text-white font-bold py-3.5 rounded-xl transition-all flex justify-center items-center gap-2 shadow-md">
+                                        <button type="button" onclick="closeModal('modal-baru-{{ $order->id }}'); openScannerModal();" class="w-full bg-[#182B87] hover:bg-blue-900 active:scale-95 text-white font-bold py-3.5 rounded-xl transition-all flex justify-center items-center gap-2 shadow-md">
                                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h3"></path><path d="M20 7V4h-3"></path><path d="M4 17v3h3"></path><path d="M20 17v3h-3"></path><line x1="12" y1="9" x2="12" y2="15"></line></svg>
                                             Scan / Input Barcode Tunai
                                         </button>
                                     @else
                                         <form action="{{ route('kasir.verify', $order->id) }}" method="POST">
                                             @csrf
-                                            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3.5 rounded-xl transition-all flex justify-center items-center gap-2 shadow-md">
+                                            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-bold py-3.5 rounded-xl transition-all flex justify-center items-center gap-2 shadow-md">
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
                                                 Verifikasi Pembayaran QRIS
                                             </button>
                                         </form>
                                     @endif
-
                                 </div>
                             </div>
                         </div>
@@ -167,23 +170,25 @@
                         </div>
 
                         <!-- MODAL POP-UP DETAIL PESANAN DIPROSES -->
-                        <div id="modal-proses-{{ $order->id }}" onclick="closeModal('modal-proses-{{ $order->id }}')" class="hidden fixed inset-0 z-[50] bg-[#17191C]/60 backdrop-blur-sm flex items-center justify-center p-4">
-                            <div class="bg-white rounded-[1.5rem] w-full max-w-md overflow-hidden shadow-2xl relative" onclick="event.stopPropagation()">
-                                <div class="p-6">
-                                    <div class="flex justify-between items-start mb-4">
-                                        <div>
-                                            <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Order #{{ $order->id }}</p>
-                                            <h2 class="text-2xl font-bold text-[#182B87]">Meja {{ str_replace('Meja ', '', $order->table->nomor_meja ?? '-') }}</h2>
-                                            <p class="text-sm text-gray-600 mt-1">Pemesan: <span class="font-bold text-gray-900">{{ $order->nama_pemesan }}</span></p>
-                                        </div>
-                                        <button onclick="closeModal('modal-proses-{{ $order->id }}')" class="bg-gray-100 hover:bg-gray-200 text-gray-600 p-2 rounded-full transition-colors">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                                        </button>
+                        <div id="modal-proses-{{ $order->id }}" onclick="closeModal('modal-proses-{{ $order->id }}')" class="hidden fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+                            <div class="bg-white rounded-2xl w-full max-w-md my-auto shadow-2xl relative flex flex-col max-h-[90vh] overflow-hidden" onclick="event.stopPropagation()">
+                                <!-- Header Modal -->
+                                <div class="p-5 pb-3 border-b border-gray-100 flex justify-between items-start flex-shrink-0 bg-white">
+                                    <div>
+                                        <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Order #{{ $order->id }}</p>
+                                        <h2 class="text-2xl font-bold text-[#182B87]">Meja {{ str_replace('Meja ', '', $order->table->nomor_meja ?? '-') }}</h2>
+                                        <p class="text-sm text-gray-600 mt-1">Pemesan: <span class="font-bold text-gray-900">{{ $order->nama_pemesan }}</span></p>
                                     </div>
+                                    <button type="button" onclick="closeModal('modal-proses-{{ $order->id }}')" class="bg-gray-100 hover:bg-gray-200 text-gray-600 p-2 rounded-full transition-colors">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                                    </button>
+                                </div>
 
-                                    <div class="bg-[#F0F1EA] p-4 rounded-xl mb-6">
+                                <!-- Body Modal (Scrollable jika menu banyak) -->
+                                <div class="p-5 overflow-y-auto flex-1 space-y-4">
+                                    <div class="bg-[#F0F1EA] p-4 rounded-xl">
                                         <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 border-b border-gray-200 pb-2">Rincian Menu</p>
-                                        <ul class="space-y-2 max-h-48 overflow-y-auto pr-2">
+                                        <ul class="space-y-2 pr-1">
                                             @foreach($order->orderDetails as $detail)
                                                 <li class="flex justify-between items-start text-sm">
                                                     <span class="font-medium text-gray-800"><span class="font-bold text-[#182B87] mr-1">{{ $detail->jumlah }}x</span> {{ $detail->menu->nama_menu ?? 'Menu' }}</span>
@@ -191,17 +196,20 @@
                                             @endforeach
                                         </ul>
                                     </div>
+                                </div>
 
-                                    <div class="flex gap-3 mt-2">
+                                <!-- Footer Modal (Sticky di Bawah) -->
+                                <div class="p-5 pt-3 border-t border-gray-100 bg-gray-50/70 flex-shrink-0">
+                                    <div class="flex gap-3">
                                         <!-- Tombol Cetak Struk -->
-                                        <a href="{{ route('kasir.print', $order->id) }}" target="_blank" class="w-1/3 bg-[#17191C] hover:bg-gray-800 text-white flex justify-center items-center py-3.5 rounded-xl text-sm font-bold transition-colors" title="Cetak Struk">
+                                        <a href="{{ route('kasir.print', $order->id) }}" target="_blank" class="w-1/3 bg-[#17191C] hover:bg-gray-800 text-white flex justify-center items-center py-3.5 rounded-xl text-sm font-bold transition-all active:scale-95 shadow-sm" title="Cetak Struk">
                                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                                         </a>
                                         
                                         <!-- Tombol Selesai -->
                                         <form action="{{ route('kasir.complete', $order->id) }}" method="POST" class="w-2/3">
                                             @csrf
-                                            <button type="submit" onclick="return confirm('Tandai pesanan ini selesai dan meja tersedia kembali?')" class="w-full bg-[#A8FF00] hover:bg-[#95e600] text-[#182B87] flex justify-center items-center gap-2 py-3.5 rounded-xl text-sm font-bold transition-colors shadow-sm">
+                                            <button type="submit" onclick="return confirm('Tandai pesanan ini selesai dan meja tersedia kembali?')" class="w-full bg-[#A8FF00] hover:bg-[#95e600] text-[#182B87] flex justify-center items-center gap-2 py-3.5 rounded-xl text-sm font-bold transition-all active:scale-95 shadow-sm">
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
                                                 Tandai Selesai
                                             </button>
@@ -221,21 +229,21 @@
 <!-- ==========================================
      MODAL GLOBAL SCANNER (Tersembunyi)
      ========================================== -->
-<div id="scannerModal" onclick="closeScannerModal()" class="hidden fixed inset-0 z-[60] bg-[#17191C]/90 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-[1.5rem] w-full max-w-md overflow-hidden shadow-2xl relative" onclick="event.stopPropagation()">
+<div id="scannerModal" onclick="closeScannerModal()" class="hidden fixed inset-0 z-[110] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl w-full max-w-md my-auto shadow-2xl relative max-h-[90vh] flex flex-col overflow-hidden" onclick="event.stopPropagation()">
         
         <!-- Header Scanner -->
-        <div class="bg-[#182B87] text-white px-6 py-4 flex justify-between items-center">
+        <div class="bg-[#182B87] text-white px-6 py-4 flex justify-between items-center flex-shrink-0">
             <h3 class="font-bold tracking-wider text-sm flex items-center gap-2">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A8FF00" stroke-width="2"><path d="M4 7V4h3"></path><path d="M20 7V4h-3"></path><path d="M4 17v3h3"></path><path d="M20 17v3h-3"></path><line x1="12" y1="9" x2="12" y2="15"></line></svg>
                 SCANNER PEMBAYARAN TUNAI
             </h3>
-            <button onclick="closeScannerModal()" class="text-white/70 hover:text-white transition-colors">
+            <button type="button" onclick="closeScannerModal()" class="text-white/70 hover:text-white transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
             </button>
         </div>
 
-        <div class="p-6 bg-gray-50">
+        <div class="p-6 bg-gray-50 overflow-y-auto flex-1">
             <!-- Tampilan Kamera -->
             <div id="reader" class="w-full rounded-xl overflow-hidden border-2 border-dashed border-gray-300 mb-4 bg-white"></div>
             
@@ -258,6 +266,17 @@
     </div>
 </div>
 
+<!-- TOAST NOTIFIKASI PESANAN BARU -->
+<div id="order-toast" class="fixed top-5 right-5 z-[9999] pointer-events-none transition-all duration-300 transform -translate-y-10 opacity-0 bg-[#182B87] text-white p-4 rounded-2xl shadow-2xl border-2 border-[#A8FF00] flex items-center gap-3 max-w-sm">
+    <div class="w-10 h-10 rounded-xl bg-[#A8FF00] text-[#182B87] flex items-center justify-center font-bold text-lg flex-shrink-0 animate-bounce">
+        🔔
+    </div>
+    <div>
+        <h4 id="toast-title" class="font-bold text-sm text-white">Pesanan Baru Masuk!</h4>
+        <p id="toast-message" class="text-xs text-gray-200">Silakan cek pesanan di daftar masuk.</p>
+    </div>
+</div>
+
 <!-- LIBRARY HTML5 QRCODE -->
 <script src="https://unpkg.com/html5-qrcode"></script>
 
@@ -266,54 +285,125 @@
     let isModalOpen = false;
     let html5QrcodeScanner = null;
     let isProcessing = false;
-    let lastNewOrdersCount = {{ $pesananBaru->count() }};
+    let knownOrderIds = new Set([{{ $pesananBaru->pluck('id')->merge($diproses->pluck('id'))->filter()->join(',') }}]);
+    let audioCtx = null;
 
-    // SUARA NOTIFIKASI PESANAN BARU
+    // INISIALISASI / UNLOCK AUDIO CONTEXT AGAR TIDAK DIBLOKIR BROWSER
+    function getAudioContext() {
+        if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) {
+                audioCtx = new AudioContextClass();
+            }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        return audioCtx;
+    }
+
+    // Listener interaksi user untuk mengaktifkan izin audio browser otomatis
+    ['click', 'touchstart', 'keydown'].forEach(evt => {
+        document.addEventListener(evt, () => {
+            getAudioContext();
+        }, { passive: true });
+    });
+
+    // SUARA NOTIFIKASI PESANAN BARU (LONCENG DING-DONG HARMONIK KASIR)
     function playNewOrderChime() {
         try {
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
-            osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.15); // A5
-            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.45);
-            osc.start(audioCtx.currentTime);
-            osc.stop(audioCtx.currentTime + 0.45);
-        } catch(e) {}
+            const ctx = getAudioContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+
+            // Nada 1: Ding (E5 - 659.25 Hz)
+            playTone(ctx, 659.25, now, 0.45, 0.3);
+
+            // Nada 2: Dong (G5 - 783.99 Hz)
+            playTone(ctx, 783.99, now + 0.16, 0.55, 0.35);
+
+            // Nada 3: Bright Ping (C6 - 1046.5 Hz)
+            playTone(ctx, 1046.50, now + 0.34, 0.75, 0.4);
+
+            // Toast Notifikasi Visual
+            showOrderToast('🔔 Pesanan Baru Masuk!', 'Ada pesanan baru pelanggan yang perlu diverifikasi/diproses.');
+        } catch(e) {
+            console.warn('Gagal memutar audio notifikasi:', e);
+        }
     }
 
-    // SUARA BEEP KASIR SAAT SCAN BERHASIL
+    function playTone(ctx, freq, startTime, duration, maxGain = 0.3) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, startTime);
+
+        gain.gain.setValueAtTime(0.001, startTime);
+        gain.gain.exponentialRampToValueAtTime(maxGain, startTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(startTime);
+        osc.stop(startTime + duration);
+    }
+
+    // SUARA BEEP SAAT SCAN QR/BARCODE BERHASIL
     function playBeep() {
         try {
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.type = 'sine';
-            osc.frequency.value = 850; 
-            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
-            osc.start(audioCtx.currentTime);
-            osc.stop(audioCtx.currentTime + 0.15);
+            const ctx = getAudioContext();
+            if (!ctx) return;
+            playTone(ctx, 920, ctx.currentTime, 0.18, 0.3);
         } catch(e) {}
     }
 
-    // FUNGSI MODAL PESANAN
+    // TEST SUARA DARI TOMBOL HEADER
+    function testSound() {
+        playNewOrderChime();
+    }
+
+    // TOAST NOTIFIKASI VISUAL
+    function showOrderToast(title, message) {
+        const toast = document.getElementById('order-toast');
+        if (!toast) return;
+        document.getElementById('toast-title').innerText = title;
+        document.getElementById('toast-message').innerText = message;
+        toast.classList.remove('hidden');
+        setTimeout(() => {
+            toast.classList.remove('-translate-y-10', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+        }, 10);
+
+        setTimeout(() => {
+            toast.classList.remove('translate-y-0', 'opacity-100');
+            toast.classList.add('-translate-y-10', 'opacity-0');
+            setTimeout(() => toast.classList.add('hidden'), 350);
+        }, 4000);
+    }
+
+    // FUNGSI MODAL PESANAN (DENGAN LOCK SCROLL BACKGROUND)
     function openModal(id) {
-        document.getElementById(id).classList.remove('hidden');
-        document.body.style.overflow = 'hidden';
-        isModalOpen = true;
+        const modal = document.getElementById(id);
+        if (modal) {
+            modal.classList.remove('hidden');
+            const main = document.querySelector('main');
+            if (main) main.style.overflow = 'hidden';
+            document.body.style.overflow = 'hidden';
+            isModalOpen = true;
+        }
     }
 
     function closeModal(id) {
-        document.getElementById(id).classList.add('hidden');
-        document.body.style.overflow = '';
-        isModalOpen = false;
+        const modal = document.getElementById(id);
+        if (modal) {
+            modal.classList.add('hidden');
+            const main = document.querySelector('main');
+            if (main) main.style.overflow = '';
+            document.body.style.overflow = '';
+            isModalOpen = false;
+        }
     }
 
     // FUNGSI MODAL SCANNER GLOBAL
@@ -321,12 +411,16 @@
         document.querySelectorAll('[id^="modal-baru-"]').forEach(el => el.classList.add('hidden'));
         document.querySelectorAll('[id^="modal-proses-"]').forEach(el => el.classList.add('hidden'));
         
-        document.getElementById('scannerModal').classList.remove('hidden');
-        document.body.style.overflow = 'hidden';
-        isModalOpen = true;
+        const scModal = document.getElementById('scannerModal');
+        if (scModal) {
+            scModal.classList.remove('hidden');
+            const main = document.querySelector('main');
+            if (main) main.style.overflow = 'hidden';
+            document.body.style.overflow = 'hidden';
+            isModalOpen = true;
+        }
 
         if(!html5QrcodeScanner) {
-            // Konfigurasi format yang didukung: QR Code dan berbagai barcode 1D
             const formats = [
                 Html5QrcodeSupportedFormats.QR_CODE,
                 Html5QrcodeSupportedFormats.CODE_128,
@@ -353,10 +447,15 @@
     }
 
     function closeScannerModal() {
-        document.getElementById('scannerModal').classList.add('hidden');
-        document.body.style.overflow = '';
-        isModalOpen = false;
-        isProcessing = false;
+        const scModal = document.getElementById('scannerModal');
+        if (scModal) {
+            scModal.classList.add('hidden');
+            const main = document.querySelector('main');
+            if (main) main.style.overflow = '';
+            document.body.style.overflow = '';
+            isModalOpen = false;
+            isProcessing = false;
+        }
         
         if(html5QrcodeScanner) {
             html5QrcodeScanner.clear().catch(error => {
@@ -471,16 +570,17 @@
                 
                 const newBoard = doc.getElementById('pos-board');
                 if (newBoard) {
-                    const newBadge = doc.getElementById('badge-pesanan-baru');
-                    if (newBadge) {
-                        const newCount = parseInt(newBadge.getAttribute('data-count') || '0');
-                        if (newCount > lastNewOrdersCount) {
-                            playNewOrderChime();
-                        }
-                        lastNewOrdersCount = newCount;
+                    const newActiveIdsStr = newBoard.getAttribute('data-active-ids') || '';
+                    const currentIds = newActiveIdsStr ? newActiveIdsStr.split(',').map(id => parseInt(id.trim())).filter(id => !isNaN(id)) : [];
+                    
+                    const hasNewOrder = currentIds.some(id => !knownOrderIds.has(id));
+                    if (hasNewOrder) {
+                        playNewOrderChime();
                     }
+                    knownOrderIds = new Set(currentIds);
                     
                     document.getElementById('pos-board').innerHTML = newBoard.innerHTML;
+                    document.getElementById('pos-board').setAttribute('data-active-ids', newActiveIdsStr);
                 }
             })
             .catch(err => console.error('Gagal fetch data terbaru', err));
