@@ -19,8 +19,11 @@ class PosController extends Controller
         $today = Carbon::today();
 
         $totalPendapatan = Order::where('status_pesanan', 'selesai')->whereDate('updated_at', $today)->sum('total_harga');
-        $kasTunai        = Order::where('status_pesanan', 'selesai')->whereDate('updated_at', $today)->whereIn('payment', ['cash', 'tunai', 'Tunai', 'Cash'])->sum('total_harga');
-        $menunggu        = Order::where('status_pesanan', 'menunggu_bayar')->whereIn('payment', ['cash', 'tunai', 'Tunai', 'Cash'])->count();
+        $kasTunai        = Order::where('status_pesanan', 'selesai')->whereDate('updated_at', $today)->where(function($q) {
+            $q->whereRaw('LOWER(payment) = ?', ['tunai'])
+              ->orWhereRaw('LOWER(payment) = ?', ['cash']);
+        })->sum('total_harga');
+        $menunggu        = Order::where('status_pesanan', 'menunggu_bayar')->count();
         $selesai         = Order::where('status_pesanan', 'selesai')->whereDate('updated_at', $today)->count();
 
         $riwayatTerbaru = Order::with('table')
@@ -38,14 +41,13 @@ class PosController extends Controller
     // ==========================================
     public function index()
     {
-        // Hanya pesanan Tunai/Cash yang butuh verifikasi manual kasir di kolom 'Menunggu Verifikasi'.
-        // Pesanan QRIS yang belum dibayar tidak membebani kasir, dan otomatis masuk ke kolom 'Diproses' begitu lunas!
+        // Tampilkan semua pesanan baru yang menunggu verifikasi (baik Tunai maupun QRIS)
         $pesananBaru = Order::with(['table', 'orderDetails.menu'])
             ->where('status_pesanan', 'menunggu_bayar') 
-            ->whereIn('payment', ['cash', 'tunai', 'Tunai', 'Cash'])
             ->orderBy('created_at', 'asc')
             ->get();
 
+        // Pesanan yang sudah lunas/diverifikasi dan sedang dimasak/diproses dapur
         $diproses = Order::with(['table', 'orderDetails.menu'])
             ->where('status_pesanan', 'diproses')
             ->orderBy('updated_at', 'desc')
@@ -136,24 +138,25 @@ class PosController extends Controller
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF));
 
             // Metadata / Header Laporan
-            fputcsv($file, ['LAPORAN TRANSAKSI PENJUALAN - SICASA SOCIAL SPACE PADANG'], ';');
-            fputcsv($file, ['Waktu Unduh', now()->translatedFormat('d F Y, H:i') . ' WIB'], ';');
-            fputcsv($file, ['Dicetak Oleh', (auth()->user()->name ?? 'Kasir') . ' (' . strtoupper(auth()->user()->role ?? 'KASIR') . ')'], ';');
-            fputcsv($file, ['Status Pesanan', 'Semua Pesanan Selesai (Lunas & Terlayani)'], ';');
+            fputcsv($file, ['LAPORAN TRANSAKSI PENJUALAN - SICASA SOCIAL SPACE'], ';');
+            fputcsv($file, ['Tanggal & Waktu Unduh', now()->translatedFormat('d F Y, H:i') . ' WIB'], ';');
+            fputcsv($file, ['Petugas Kasir', (auth()->user()->name ?? 'Kasir') . ' (' . strtoupper(auth()->user()->role ?? 'KASIR') . ')'], ';');
+            fputcsv($file, ['Filter Status', 'Semua Pesanan Selesai (Lunas & Terlayani)'], ';');
             fputcsv($file, [], ';');
 
             // Header Kolom Tabel
             $columns = [
                 'No',
-                'No. Order',
+                'ID Order',
+                'Tanggal Transaksi',
                 'Waktu Selesai (WIB)',
                 'Tipe Pesanan',
-                'No. Meja',
+                'Nomor Meja',
                 'Nama Pelanggan',
                 'Metode Pembayaran',
-                'Rincian Menu (Item x Qty)',
+                'Daftar Menu & Kuantitas',
                 'Total Tagihan (Rp)',
-                'Status'
+                'Status Transaksi'
             ];
             fputcsv($file, $columns, ';');
 
@@ -164,8 +167,8 @@ class PosController extends Controller
 
             foreach ($orders as $order) {
                 $isTakeaway = empty($order->table_id);
-                $tipe = $isTakeaway ? 'Take-away' : 'Dine-in';
-                $meja = $isTakeaway ? '-' : 'Meja ' . ($order->table->nomor_meja ?? '-');
+                $tipe = $isTakeaway ? 'Take-away (Bungkus)' : 'Dine-in (Makan di Tempat)';
+                $meja = $isTakeaway ? '-' : 'Meja ' . str_replace('Meja ', '', $order->table->nomor_meja ?? '-');
                 $pelanggan = $order->nama_pemesan ?: ($isTakeaway ? 'Pelanggan Kasir' : '-');
                 
                 $metode = strtoupper($order->payment ?? 'TUNAI');
@@ -182,15 +185,16 @@ class PosController extends Controller
                 if ($order->orderDetails) {
                     foreach ($order->orderDetails as $detail) {
                         $menuNama = $detail->menu->nama_menu ?? 'Item Dihapus';
-                        $rincianArr[] = "{$menuNama} [{$detail->jumlah}x]";
+                        $rincianArr[] = "{$menuNama} ({$detail->jumlah}x)";
                     }
                 }
                 $rincianStr = count($rincianArr) > 0 ? implode(', ', $rincianArr) : '-';
 
                 fputcsv($file, [
                     $no++,
-                    'ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
-                    $order->updated_at->format('d/m/Y H:i'),
+                    '#ORD-' . str_pad($order->id, 4, '0', STR_PAD_LEFT),
+                    $order->updated_at->format('d/m/Y'),
+                    $order->updated_at->format('H:i') . ' WIB',
                     $tipe,
                     $meja,
                     $pelanggan,
@@ -201,13 +205,32 @@ class PosController extends Controller
                 ], ';');
             }
 
-            // Summary / Rekapitulasi di bagian bawah
+            // Baris Total Langsung di Bawah Tabel
+            fputcsv($file, [
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                'TOTAL PENDAPATAN (OMZET):',
+                $totalOmzet,
+                ''
+            ], ';');
+
+            // Summary / Rekapitulasi Terstruktur di Bagian Bawah
             fputcsv($file, [], ';');
-            fputcsv($file, ['RINGKASAN OPERASIONAL TRANSAKSI'], ';');
-            fputcsv($file, ['Total Transaksi Selesai', count($orders) . ' Pesanan'], ';');
-            fputcsv($file, ['Total Uang Masuk Kas Laci (Tunai)', 'Rp ' . number_format($totalTunai, 0, ',', '.')], ';');
-            fputcsv($file, ['Total Uang Masuk QRIS', 'Rp ' . number_format($totalQris, 0, ',', '.')], ';');
-            fputcsv($file, ['TOTAL PENDAPATAN (OMZET KESELURUHAN)', 'Rp ' . number_format($totalOmzet, 0, ',', '.')], ';');
+            fputcsv($file, ['========================================================================================'], ';');
+            fputcsv($file, ['RINGKASAN REKAPITULASI PENDAPATAN OPERASIONAL KASIR'], ';');
+            fputcsv($file, ['========================================================================================'], ';');
+            fputcsv($file, ['Kategori Ringkasan', 'Jumlah / Nominal', 'Keterangan'], ';');
+            fputcsv($file, ['Total Transaksi Selesai', count($orders) . ' Transaksi', 'Pesanan selesai & telah dilayani'], ';');
+            fputcsv($file, ['Total Kas Laci (Uang Tunai)', 'Rp ' . number_format($totalTunai, 0, ',', '.'), 'Penerimaan fisik uang tunai di kasir'], ';');
+            fputcsv($file, ['Total Non-Tunai (QRIS)', 'Rp ' . number_format($totalQris, 0, ',', '.'), 'Penerimaan digital masuk via QRIS'], ';');
+            fputcsv($file, ['TOTAL OMZET KESELURUHAN', 'Rp ' . number_format($totalOmzet, 0, ',', '.'), 'Grand total pendapatan transaksi berhasil'], ';');
+            fputcsv($file, ['========================================================================================'], ';');
 
             fclose($file);
         };
