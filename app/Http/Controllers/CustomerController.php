@@ -174,7 +174,8 @@ class CustomerController extends Controller
                     throw new Exception("Gagal mendapatkan QRIS dari Midtrans.");
                 }
 
-                // Simpan URL QR sementara di session biar bisa ditampilin di halaman berikutnya
+                // Simpan URL QR di database (snap_token) & session
+                $order->update(['snap_token' => $qr_url]);
                 session()->put('qris_url_' . $order->id, $qr_url);
                 
                 return redirect()->route('customer.qris.show', $order->id);
@@ -193,8 +194,8 @@ class CustomerController extends Controller
     {
         $order = Order::with('table')->findOrFail($order_id);
         
-        // Ambil URL QRIS dari session yang disimpan saat proses pembayaran
-        $qr_url = session('qris_url_' . $order_id);
+        // Ambil URL QRIS dari session atau dari database (snap_token)
+        $qr_url = session('qris_url_' . $order_id) ?? $order->snap_token;
 
         if (!$qr_url && $order->status_pesanan == 'menunggu_bayar') {
             return redirect()->route('customer.landing')->with('error', 'Sesi QRIS kadaluarsa.');
@@ -249,7 +250,21 @@ class CustomerController extends Controller
     }
 
     // ==========================================
-    // 9. HALAMAN NOTA DIGITAL
+    // 9. SIMULASI PEMBAYARAN QRIS (DEMO / TESTING)
+    // ==========================================
+    public function simulateQrisPayment($order_id)
+    {
+        $order = Order::findOrFail($order_id);
+        $order->update(['status_pesanan' => 'diproses']);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pembayaran QRIS berhasil disimulasikan!'
+        ]);
+    }
+
+    // ==========================================
+    // 10. HALAMAN NOTA DIGITAL
     // ==========================================
     public function nota($order_id)
     {

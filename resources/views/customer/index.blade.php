@@ -9,7 +9,6 @@
 
     <!-- Header Logo -->
     <div class="mt-12 mb-8 text-center">
-        <!-- Logo Sicasa (Ubah path kalau logonya beda) -->
         <img src="{{ asset('images/logo.png') }}" alt="Sicasa Logo" class="h-16 mx-auto mb-4 grayscale opacity-90 mix-blend-multiply">
         <h1 class="font-heading text-3xl font-bold text-brand-blue">Selamat Datang!</h1>
         <p class="text-gray-500 text-sm mt-2">Pesan langsung dari HP-mu tanpa ribet antre di kasir.</p>
@@ -29,7 +28,7 @@
             @csrf
             <div>
                 <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Siapa namamu?</label>
-                <input type="text" name="nama_pemesan" required placeholder="Cth: Wahyu Rahmat" 
+                <input type="text" name="nama_pemesan" required placeholder="Masukkan nama Anda" 
                     class="w-full bg-[#F7F7F2] border-none text-gray-800 px-5 py-4 rounded-2xl focus:ring-2 focus:ring-brand-lime outline-none transition-all placeholder-gray-400 font-medium text-lg">
                 @error('nama_pemesan')
                     <p class="text-red-500 text-xs mt-2 font-medium">{{ $message }}</p>
@@ -48,4 +47,10 @@
         <p class="text-xs text-gray-400 font-medium">Powered by Sicasa POS</p>
     </div>
 </div>
+
+<script>
+    try {
+        localStorage.removeItem('sicasa_cart');
+    } catch(e) {}
+</script>
 @endsection
