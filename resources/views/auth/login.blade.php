@@ -66,10 +66,7 @@
                 </div>
 
                 <div>
-                    <div class="flex justify-between items-center mb-2">
-                        <label for="password" class="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">Password</label>
-                        <a href="#" class="text-[11px] font-bold text-[#182B87] hover:underline tracking-wide">Lupa Password?</a>
-                    </div>
+                    <label for="password" class="block text-[11px] font-bold text-gray-700 mb-2 uppercase tracking-wider">Password</label>
                     <input type="password" id="password" name="password" required placeholder="••••••••"
                         class="w-full px-4 py-3.5 bg-[#F0F1EA] border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#182B87] focus:border-transparent transition-all text-sm">
                 </div>
