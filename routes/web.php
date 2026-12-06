@@ -47,32 +47,36 @@ Route::middleware('auth')->group(function () {
 Route::prefix('kasir')->middleware(['auth', 'role:kasir'])->group(function () {
     
     // 3.1 Dashboard & Riwayat
-    Route::get('/dashboard', [PosController::class, 'dashboard'])->name('kasir.dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'indexKasir'])->name('kasir.dashboard');
     Route::get('/riwayat', [PosController::class, 'history'])->name('kasir.history');
     Route::get('/export-laporan', [PosController::class, 'export'])->name('kasir.export');
     
     // 3.2 Pesanan Masuk (Dine-in)
     Route::get('/pesanan-masuk', [PosController::class, 'index'])->name('kasir.pesanan');
     Route::post('/verifikasi-pembayaran/{order_id}', [PosController::class, 'verifyPayment'])->name('kasir.verify');
+    Route::post('/pesanan/{id}/selesai', [PosController::class, 'completeOrder'])->name('kasir.complete');
     Route::get('/cetak-struk/{order_id}', [PosController::class, 'printStruk'])->name('kasir.print');
     
     // 3.3 Point of Sales (Mesin Kasir Take-away)
     Route::get('/pos', [PosController::class, 'takeaway'])->name('kasir.pos');
-    // Route checkout Take-away (Nanti kita buat fungsinya)
-    // Route::post('/pos/checkout', [PosController::class, 'checkoutTakeaway'])->name('kasir.pos.checkout');
+    Route::post('/pos/checkout', [PosController::class, 'checkoutTakeaway'])->name('kasir.pos.checkout');
 
-    // 3.4 Manajemen Menu & Stok
+    // 3.4 Scanner Barcode / QR Tunai
+    Route::get('/scanner', [PosController::class, 'scanner'])->name('kasir.scanner');
+    Route::post('/scanner/process', [PosController::class, 'processScanner'])->name('kasir.scanner.process');
+
+    // 3.5 Manajemen Menu & Stok
     Route::get('/manajemen-menu', [MenuController::class, 'index'])->name('kasir.menu');
     Route::post('/manajemen-menu/store', [MenuController::class, 'store'])->name('kasir.menu.store');
     Route::post('/manajemen-menu/update/{id}', [MenuController::class, 'update'])->name('kasir.menu.update');
     Route::delete('/manajemen-menu/delete/{id}', [MenuController::class, 'destroy'])->name('kasir.menu.destroy');
     Route::post('/toggle-stok/{menu_id}', [PosController::class, 'toggleStok'])->name('kasir.toggleStok');
 
-    // 3.5 Kelola Kategori
+    // 3.6 Kelola Kategori
     Route::post('/manajemen-kategori/store', [MenuController::class, 'storeCategory'])->name('kasir.category.store');
     Route::delete('/manajemen-kategori/delete/{id}', [MenuController::class, 'destroyCategory'])->name('kasir.category.destroy');
 
-    // 3.6 Profil Kasir
+    // 3.7 Profil Kasir
     Route::get('/profil', [ProfileController::class, 'editKasir'])->name('kasir.profile');
 });
 
@@ -82,30 +86,12 @@ Route::prefix('kasir')->middleware(['auth', 'role:kasir'])->group(function () {
 Route::prefix('owner')->middleware(['auth', 'role:owner'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('owner.dashboard');
     Route::get('/riwayat-transaksi', [DashboardController::class, 'history'])->name('owner.history');
-});
-
-// 3.3 Point of Sales (Mesin Kasir Take-away)
-    Route::get('/pos', [PosController::class, 'takeaway'])->name('kasir.pos');
-    // Hapus tanda komentar (//) pada baris di bawah ini:
-    Route::post('/pos/checkout', [PosController::class, 'checkoutTakeaway'])->name('kasir.pos.checkout');
-
-    // ==========================================
-// 4. AREA OWNER
-// ==========================================
-Route::prefix('owner')->middleware(['auth', 'role:owner'])->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('owner.dashboard');
-    Route::get('/riwayat-transaksi', [DashboardController::class, 'history'])->name('owner.history');
-    
-    // Tambahkan baris ini untuk Export Excel/CSV:
     Route::get('/export-laporan', [DashboardController::class, 'export'])->name('owner.export');
 });
 
-// Rute untuk Kasir (Selesaikan Pesanan & Cetak Struk)
-Route::post('/kasir/pesanan/{id}/selesai', [App\Http\Controllers\PosController::class, 'completeOrder'])->name('kasir.complete');
-Route::get('/kasir/struk/{id}', [App\Http\Controllers\PosController::class, 'printStruk'])->name('kasir.print');
-Route::get('/kasir/dashboard', [App\Http\Controllers\DashboardController::class, 'indexKasir'])->name('kasir.dashboard');
-
-// Rute Pelanggan (Alur Lengkap QR Order Sicasa)
+// ==========================================
+// 5. RUTE PELANGGAN (QR ORDER SICASA)
+// ==========================================
 Route::get('/qr/meja', [App\Http\Controllers\CustomerController::class, 'landing'])->name('customer.landing');
 Route::post('/qr/mulai', [App\Http\Controllers\CustomerController::class, 'mulaiPesanan'])->name('customer.mulai');
 Route::get('/qr/menu', [App\Http\Controllers\CustomerController::class, 'menu'])->name('customer.menu');
@@ -124,7 +110,11 @@ Route::get('/qr/nota/{order_id}', [App\Http\Controllers\CustomerController::clas
 // Rute Webhook/Callback Midtrans
 Route::post('/midtrans/callback', [App\Http\Controllers\CustomerController::class, 'callback']);
 
-// Halaman Scanner Kasir
-Route::get('/kasir/scanner', [App\Http\Controllers\PosController::class, 'scanner'])->name('kasir.scanner');
-Route::post('/kasir/scanner/process', [App\Http\Controllers\PosController::class, 'processScanner'])->name('kasir.scanner.process');
+// Rute Darurat Bersihkan Cache Hosting (InfinityFree)
+Route::get('/clear-cache', function () {
+    \Illuminate\Support\Facades\Artisan::call('view:clear');
+    \Illuminate\Support\Facades\Artisan::call('cache:clear');
+    return response('<h1>✅ Berhasil! Semua cache tampilan dan sistem di hosting sudah dibersihkan.</h1><p><a href="/qr/meja">Klik di sini untuk buka halaman pemesanan</a></p>');
+});
+
 require __DIR__.'/auth.php';

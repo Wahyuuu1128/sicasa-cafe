@@ -1,4 +1,4 @@
-@extends('layouts.owner') <!-- Ganti ke layouts.kasir jika lu pakai layout kasir buat owner -->
+@extends('layouts.owner')
 @section('title', 'Riwayat Transaksi')
 
 @section('content')
