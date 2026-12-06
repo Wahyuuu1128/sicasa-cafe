@@ -21,6 +21,20 @@ class DashboardController extends Controller
         
         $totalPesanan = $menunggu + $diproses + $selesai;
 
+        // Total Pendapatan hari ini (pesanan status selesai)
+        $totalPendapatan = \App\Models\Order::where('status_pesanan', 'selesai')
+                            ->whereDate('created_at', today())
+                            ->sum('total_harga');
+
+        // Kas Tunai di Laci hari ini (pesanan selesai dengan pembayaran Cash/Tunai)
+        $kasTunai = \App\Models\Order::where('status_pesanan', 'selesai')
+                            ->whereDate('created_at', today())
+                            ->where(function($q) {
+                                $q->whereRaw('LOWER(payment) = ?', ['tunai'])
+                                  ->orWhereRaw('LOWER(payment) = ?', ['cash']);
+                            })
+                            ->sum('total_harga');
+
         // NAMA VARIABEL DIUBAH JADI $riwayatTerbaru SESUAI BLADE LU
         $riwayatTerbaru = \App\Models\Order::with('table')
                             ->where('status_pesanan', 'selesai')
@@ -31,6 +45,8 @@ class DashboardController extends Controller
 
         return view('kasir.dashboard', compact(
             'totalPesanan', 
+            'totalPendapatan',
+            'kasTunai',
             'menunggu', 
             'diproses', 
             'selesai',
@@ -91,8 +107,12 @@ class DashboardController extends Controller
         $orders = $query->get();
         $totalOmzet = $orders->sum('total_harga');
         $totalTransaksi = $orders->count();
-        $omzetTunai = $orders->where('payment', 'Tunai')->sum('total_harga');
-        $omzetQris  = $orders->where('payment', 'QRIS')->sum('total_harga');
+        $omzetTunai = $orders->filter(function($o) {
+            return in_array(strtolower($o->payment ?? ''), ['cash', 'tunai']);
+        })->sum('total_harga');
+        $omzetQris  = $orders->filter(function($o) {
+            return strtolower($o->payment ?? '') === 'qris';
+        })->sum('total_harga');
 
         $bestSellers = OrderDetail::whereHas('order', function($q) use ($filter) {
                 $q->where('status_pesanan', 'selesai');
