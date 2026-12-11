@@ -30,7 +30,7 @@
             <div class="inline-block bg-gray-100 p-3 rounded-2xl mb-4">
                 <img src="{{ asset('images/logo.png') }}" alt="Sicasa Logo" class="h-10 object-contain">
             </div>
-            <h1 class="font-heading text-2xl font-bold text-[#182B87]">Selamat Datang di Sicasa Space!</h1>
+            <h1 class="font-heading text-2xl font-bold text-[#182B87]">Selamat Datang di Sicasa!</h1>
             <p class="text-gray-500 text-sm mt-2">Pesan langsung dari HP-mu tanpa ribet antre di kasir.</p>
         </div>
 
@@ -43,14 +43,14 @@
                 <!-- Input Nomor Meja (Manual Ketik) -->
                 <div>
                     <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2">Pilih Posisi Kamu</label>
-                    <input type="number" name="nomor_meja" min="1" max="25" required placeholder="Masukkan nomor meja (Cth: 12)" 
+                    <input type="number" name="nomor_meja" min="1" max="26" required placeholder="Masukkan nomor meja" 
                         class="w-full bg-white border border-gray-300 text-gray-900 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#182B87] focus:border-transparent block p-3.5 font-semibold transition-all">
                 </div>
 
                 <!-- Input Nama -->
                 <div>
                     <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2">Siapa Namamu?</label>
-                    <input type="text" name="nama_pemesan" required placeholder="Masukkan nama Anda" 
+                    <input type="text" name="nama_pemesan" required placeholder="Masukkan nama kamu" 
                         class="w-full bg-white border border-gray-300 text-gray-900 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#182B87] focus:border-transparent block p-3.5 font-semibold transition-all">
                 </div>
 
