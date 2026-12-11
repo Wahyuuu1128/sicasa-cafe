@@ -1,0 +1,54 @@
+name: Auto Deploy Sicasa ke InfinityFree (FTP)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    name: Build Vite & Deploy via FTP
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: 3. Install Dependencies & Build Aset (Vite)
+        run: |
+          npm ci
+          npm run build
+
+      - name: 4. Sinkronisasi File ke InfinityFree (/htdocs) via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ftpupload.net
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftp
+          server-dir: /htdocs/
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            .github/**
+            .env
+            .env.*
+            vendor/**
+            storage/**
+            tests/**
+            AGENTS.md
+            README.md
+            phpunit.xml
+            package.json
+            package-lock.json
+            vite.config.js
+            postcss.config.js
+            tailwind.config.js
