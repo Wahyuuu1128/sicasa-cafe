@@ -30,7 +30,7 @@
             <div class="inline-block bg-gray-100 p-3 rounded-2xl mb-4">
                 <img src="{{ asset('images/logo.png') }}" alt="Sicasa Logo" class="h-10 object-contain">
             </div>
-            <h1 class="font-heading text-2xl font-bold text-[#182B87]">Selamat Datang!</h1>
+            <h1 class="font-heading text-2xl font-bold text-[#182B87]">Selamat Datang di Sicasa!</h1>
             <p class="text-gray-500 text-sm mt-2">Pesan langsung dari HP-mu tanpa ribet antre di kasir.</p>
         </div>
 
